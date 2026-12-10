@@ -130,6 +130,44 @@ const GROUNDED_QA_JSON_SCHEMA = {
   required: ['groundingStatus', 'answer', 'abstentionReason', 'citations'],
 };
 
+export class AiServiceUnavailableError extends Error {
+  public readonly statusCode: number;
+  constructor(message: string, statusCode = 503) {
+    super(message);
+    this.statusCode = statusCode;
+  }
+}
+
+function isTransientAiError(err: unknown): { transient: boolean; status: number; message: string } {
+  const msg = err instanceof Error ? err.message : String(err);
+  let status = (err as { status?: number })?.status ?? 0;
+  let cleanMessage = msg;
+
+  if (msg.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(msg) as { error?: { code?: number; message?: string; status?: string } };
+      if (parsed.error?.code) status = parsed.error.code;
+      if (parsed.error?.message) cleanMessage = parsed.error.message;
+    } catch {
+      // ignore non-JSON
+    }
+  }
+
+  const transient =
+    status === 429 ||
+    status === 500 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    /UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|try again later|rate limit/i.test(msg);
+
+  return { transient, status: status || 503, message: cleanMessage };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export class GeminiAiProvider implements AiProvider {
   private readonly client: GoogleGenAI | null;
   private readonly chatModel: string;
@@ -139,6 +177,60 @@ export class GeminiAiProvider implements AiProvider {
     this.chatModel = config.geminiChatModel;
     this.embeddingModel = config.geminiEmbeddingModel;
     this.client = config.geminiApiKey ? new GoogleGenAI({ apiKey: config.geminiApiKey }) : null;
+  }
+
+  private getFallbackChatModels(): string[] {
+    return Array.from(new Set([this.chatModel, 'gemini-3.5-flash-lite', 'gemini-flash-latest']));
+  }
+
+  private async generateWithFallback(
+    buildParams: (model: string) => Parameters<GoogleGenAI['models']['generateContent']>[0],
+  ) {
+    if (!this.client) throw new Error('Gemini client not initialized.');
+    const models = this.getFallbackChatModels();
+    let lastErr: unknown;
+
+    for (let mIdx = 0; mIdx < models.length; mIdx++) {
+      const model = models[mIdx];
+      const maxAttempts = mIdx === 0 ? 2 : 1;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        try {
+          return await this.client.models.generateContent(buildParams(model));
+        } catch (err) {
+          lastErr = err;
+          const info = isTransientAiError(err);
+          if (!info.transient) {
+            throw new AiServiceUnavailableError(info.message, info.status >= 400 ? info.status : 502);
+          }
+          if (attempt + 1 < maxAttempts) {
+            await sleep(750);
+          }
+        }
+      }
+    }
+
+    const info = isTransientAiError(lastErr);
+    throw new AiServiceUnavailableError(
+      `Gemini is temporarily busy (${info.message}). Please retry in a few seconds.`,
+      info.status === 429 ? 429 : 503,
+    );
+  }
+
+  private async embedWithRetry(params: Parameters<GoogleGenAI['models']['embedContent']>[0]) {
+    if (!this.client) throw new Error('Gemini client not initialized.');
+    let lastErr: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await this.client.models.embedContent(params);
+      } catch (err) {
+        lastErr = err;
+        const info = isTransientAiError(err);
+        if (!info.transient || attempt === 2) break;
+        await sleep(700 * (attempt + 1));
+      }
+    }
+    throw lastErr;
   }
 
   isConfigured(): boolean {
@@ -152,7 +244,7 @@ export class GeminiAiProvider implements AiProvider {
 
     for (let i = 0; i < texts.length; i += batchSize) {
       const batch = texts.slice(i, i + batchSize);
-      const response = await this.client.models.embedContent({
+      const response = await this.embedWithRetry({
         model: this.embeddingModel,
         contents: batch,
         config: {
@@ -170,7 +262,7 @@ export class GeminiAiProvider implements AiProvider {
 
   async embedQuery(text: string): Promise<number[]> {
     if (!this.client) return [];
-    const response = await this.client.models.embedContent({
+    const response = await this.embedWithRetry({
       model: this.embeddingModel,
       contents: text,
       config: {
@@ -193,8 +285,8 @@ export class GeminiAiProvider implements AiProvider {
 
     try {
       const truncated = sampleText.slice(0, 14000);
-      const response = await this.client.models.generateContent({
-        model: this.chatModel,
+      const response = await this.generateWithFallback((model) => ({
+        model,
         contents: [
           `Analyze this uploaded document so an unfamiliar user immediately knows what is inside it.`,
           `Filename: ${docTitle}`,
@@ -208,7 +300,7 @@ export class GeminiAiProvider implements AiProvider {
           responseMimeType: 'application/json',
           responseJsonSchema: BRIEF_JSON_SCHEMA,
         },
-      });
+      }));
 
       const raw = response.text?.trim();
       if (!raw) return buildHeuristicBrief(docTitle, sampleText, stats);
@@ -256,8 +348,8 @@ export class GeminiAiProvider implements AiProvider {
       .filter(Boolean)
       .join('\n');
 
-    const response = await this.client.models.generateContent({
-      model: this.chatModel,
+    const response = await this.generateWithFallback((model) => ({
+      model,
       contents: prompt,
       config: {
         systemInstruction: [
@@ -274,7 +366,7 @@ export class GeminiAiProvider implements AiProvider {
         responseMimeType: 'application/json',
         responseJsonSchema: GROUNDED_QA_JSON_SCHEMA,
       },
-    });
+    }));
 
     const raw = response.text?.trim();
     if (!raw) {

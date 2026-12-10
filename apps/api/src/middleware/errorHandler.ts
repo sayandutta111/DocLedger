@@ -3,6 +3,7 @@ import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import { AuthError } from '../services/authService';
 import { BadRequestError, NotFoundError } from '../services/documentService';
+import { AiServiceUnavailableError } from '../services/geminiService';
 
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
   if (err instanceof ZodError) {
@@ -22,7 +23,12 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
 
-  if (err instanceof AuthError || err instanceof NotFoundError || err instanceof BadRequestError) {
+  if (
+    err instanceof AuthError ||
+    err instanceof NotFoundError ||
+    err instanceof BadRequestError ||
+    err instanceof AiServiceUnavailableError
+  ) {
     res.status(err.statusCode).json({ error: err.message });
     return;
   }
