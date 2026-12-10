@@ -13,7 +13,6 @@ data/
 coverage/
 *.log
 *.mp4
-INTERVIEW_STUDY_GUIDE.pdf
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
