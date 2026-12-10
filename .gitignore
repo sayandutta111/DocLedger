@@ -11,5 +11,6 @@ data/
 .env.*.local
 coverage/
 *.log
+*.tsbuildinfo
 .DS_Store
 Thumbs.db
