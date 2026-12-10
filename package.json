@@ -1,0 +1,21 @@
+{
+  "name": "virallens-chat-with-docs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Privacy-first, grounded RAG workspace for chatting with versioned, table-heavy documents",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,magenta \"npm run dev --workspace=apps/api\" \"npm run dev --workspace=apps/web\"",
+    "build": "npm run build --workspace=packages/shared && npm run build --workspace=apps/api && npm run build --workspace=apps/web",
+    "start": "concurrently -n API,WEB -c cyan,magenta \"npm run start --workspace=apps/api\" \"npm run start --workspace=apps/web\"",
+    "test": "npm run test --workspace=apps/api",
+    "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2"
+  }
+}
