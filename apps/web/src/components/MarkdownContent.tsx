@@ -75,6 +75,11 @@ export function MarkdownContent({ text, citations, onCitationClick }: MarkdownCo
   const elements: React.ReactNode[] = [];
   let i = 0;
 
+  const isTableStart = (idx: number): boolean =>
+    lines[idx].trim().startsWith('|') &&
+    idx + 1 < lines.length &&
+    /^\s*\|[\s\-:|]+\|\s*$/.test(lines[idx + 1]);
+
   while (i < lines.length) {
     const line = lines[i];
     const trimmed = line.trim();
@@ -85,11 +90,7 @@ export function MarkdownContent({ text, citations, onCitationClick }: MarkdownCo
     }
 
     // Markdown table block
-    if (
-      trimmed.startsWith('|') &&
-      i + 1 < lines.length &&
-      /^\s*\|[\s\-:|]+\|\s*$/.test(lines[i + 1])
-    ) {
+    if (isTableStart(i)) {
       const headers = parseTableRow(lines[i]);
       const rows: string[][] = [];
       let j = i + 2;
@@ -184,7 +185,7 @@ export function MarkdownContent({ text, citations, onCitationClick }: MarkdownCo
     while (
       j < lines.length &&
       lines[j].trim() !== '' &&
-      !lines[j].trim().startsWith('|') &&
+      !isTableStart(j) &&
       !/^#{1,4}\s+/.test(lines[j].trim()) &&
       !/^[-*]\s+/.test(lines[j].trim()) &&
       !/^\d+\.\s+/.test(lines[j].trim())
@@ -193,12 +194,17 @@ export function MarkdownContent({ text, citations, onCitationClick }: MarkdownCo
       j++;
     }
 
+    if (paraLines.length === 0) {
+      paraLines.push(lines[i]);
+      j = i + 1;
+    }
+
     elements.push(
       <p key={`p-${i}`} className="my-1.5 text-sm leading-relaxed">
         {renderInlineWithCitations(paraLines.join(' '), citations, onCitationClick)}
       </p>,
     );
-    i = j;
+    i = Math.max(j, i + 1);
   }
 
   return <div className="space-y-1">{elements}</div>;
