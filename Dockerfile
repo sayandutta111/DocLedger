@@ -12,10 +12,9 @@ COPY . .
 RUN npm run build
 
 ENV NODE_ENV=production
-ENV PORT=4000
-ENV WEB_PORT=3000
+ENV API_PORT=4000
 ENV DATA_DIR=/app/data
 ENV API_URL=http://127.0.0.1:4000
 
-EXPOSE 3000 4000
-CMD ["npm", "run", "start"]
+EXPOSE 3000
+CMD ["sh", "-c", "node apps/api/dist/index.js & node node_modules/next/dist/bin/next start apps/web -p ${PORT:-3000}"]

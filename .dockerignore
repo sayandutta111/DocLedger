@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.next-demo/
+dist/
+build/
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local
+.env.*.local
+.git/
+*.mp4
+*.pdf
+*.log
+*.tsbuildinfo

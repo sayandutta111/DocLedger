@@ -49,7 +49,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       : path.join(REPO_ROOT, 'data'));
 
   return {
-    port: overrides.port ?? Number(process.env.PORT || 4000),
+    port: overrides.port ?? Number(process.env.API_PORT || process.env.PORT || 4000),
     jwtSecret: overrides.jwtSecret ?? (process.env.JWT_SECRET || 'dev-insecure-change-me-in-production-32chars'),
     geminiApiKey: overrides.geminiApiKey ?? (process.env.GEMINI_API_KEY || ''),
     geminiChatModel: overrides.geminiChatModel ?? (process.env.GEMINI_CHAT_MODEL || 'gemini-3.8-flash'),
