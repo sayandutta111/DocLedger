@@ -19,6 +19,7 @@ import {
   RefreshCw,
   ChevronRight,
   Lock,
+  Loader2,
 } from 'lucide-react';
 import type {
   ChatMessageDTO,
@@ -629,7 +630,7 @@ export function WorkspaceApp() {
 
           {/* Conversation Scroll Area */}
           <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-            {messages.length === 0 ? (
+            {messages.length === 0 && !asking ? (
               <div className="mx-auto max-w-2xl space-y-6 pt-8">
                 <div className="space-y-2 text-center">
                   <h2 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -771,7 +772,12 @@ export function WorkspaceApp() {
           </div>
 
           {/* Sticky Composer */}
-          <div className="border-t border-slate-200 bg-white px-4 py-3 sm:px-8 dark:border-slate-800 dark:bg-slate-900">
+          <div className="relative border-t border-slate-200 bg-white px-4 py-3 sm:px-8 dark:border-slate-800 dark:bg-slate-900">
+            {asking && (
+              <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-slate-200 dark:bg-slate-800">
+                <div className="animate-progress-indeterminate h-full w-1/2 bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-400" />
+              </div>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -814,8 +820,17 @@ export function WorkspaceApp() {
                   disabled={asking || !question.trim()}
                   className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Send className="h-4 w-4" aria-hidden="true" />
-                  <span>Ask</span>
+                  {asking ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>Thinking...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4" aria-hidden="true" />
+                      <span>Ask</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>
