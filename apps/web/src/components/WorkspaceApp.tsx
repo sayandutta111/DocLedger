@@ -30,6 +30,7 @@ import type {
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
 import { MarkdownContent } from './MarkdownContent';
+import { AnswerProgressLoader } from './AnswerProgressLoader';
 import { SourceInspectorDrawer, type InspectorState } from './SourceInspectorDrawer';
 import {
   DeleteConfirmModal,
@@ -162,6 +163,19 @@ export function WorkspaceApp() {
     const docIdsToUse = overrideDocIds ?? (selectedDocIds.length > 0 ? selectedDocIds : undefined);
     if (!overrideQuestion) setQuestion('');
 
+    const optimisticUserId = `pending-user-${Date.now()}`;
+    const optimisticUserMsg: ChatMessageDTO = {
+      id: optimisticUserId,
+      threadId: activeThreadId ?? 'pending-thread',
+      role: 'user',
+      content: q,
+      groundingStatus: null,
+      abstentionReason: null,
+      citations: [],
+      createdAt: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, optimisticUserMsg]);
+
     try {
       const res = await api.askQuestion({
         threadId: activeThreadId ?? undefined,
@@ -170,11 +184,16 @@ export function WorkspaceApp() {
       });
 
       setActiveThreadId(res.thread.id);
-      setMessages((prev) => [...prev, res.userMessage, res.assistantMessage]);
+      setMessages((prev) => [
+        ...prev.filter((m) => m.id !== optimisticUserId),
+        res.userMessage,
+        res.assistantMessage,
+      ]);
 
       const threadsRes = await api.listThreads();
       setThreads(threadsRes.threads);
     } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.id !== optimisticUserId));
       if (!overrideQuestion) setQuestion(q);
       setBanner({
         kind: 'error',
@@ -409,9 +428,15 @@ export function WorkspaceApp() {
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 {uploading ? 'Parsing tables & indexing...' : 'Upload documents'}
               </span>
-              <span className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                PDF, DOCX, CSV, MD, TXT · Re-upload same name for v2
-              </span>
+              {uploading ? (
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                  <div className="animate-progress-indeterminate h-full w-1/2 rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-400" />
+                </div>
+              ) : (
+                <span className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  PDF, DOCX, CSV, MD, TXT · Re-upload same name for v2
+                </span>
+              )}
             </button>
           </div>
 
@@ -739,11 +764,7 @@ export function WorkspaceApp() {
                   </div>
                 ))}
 
-                {asking && (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-                    Searching active documents &amp; verifying citations...
-                  </div>
-                )}
+                {asking && <AnswerProgressLoader />}
                 <div ref={messagesEndRef} />
               </div>
             )}
