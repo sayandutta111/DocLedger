@@ -10,7 +10,9 @@ export function createDatabase(dbPath: string): AppDatabase {
   }
 
   const db = new DatabaseSync(dbPath);
-  const schemaPath = path.resolve(__dirname, 'schema.sql');
+  const localSchema = path.resolve(__dirname, 'schema.sql');
+  const srcSchema = path.resolve(__dirname, '../../src/db/schema.sql');
+  const schemaPath = fs.existsSync(localSchema) ? localSchema : srcSchema;
   const schemaSql = fs.readFileSync(schemaPath, 'utf8');
   db.exec(schemaSql);
   return db;

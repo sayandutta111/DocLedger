@@ -1,8 +1,24 @@
 import path from 'node:path';
 import dotenv from 'dotenv';
 
+function findRepoRoot(): string {
+  // Works from both src/ (apps/api/src) and dist/ (apps/api/dist)
+  let dir = __dirname;
+  for (let i = 0; i < 6; i++) {
+    const candidate = path.join(dir, 'package.json');
+    if (require('node:fs').existsSync(candidate)) {
+      const pkg = JSON.parse(require('node:fs').readFileSync(candidate, 'utf8')) as { workspaces?: unknown };
+      if (pkg.workspaces) return dir;
+    }
+    dir = path.dirname(dir);
+  }
+  return process.cwd();
+}
+
+const REPO_ROOT = findRepoRoot();
+
 // Load root .env if present, then local .env
-dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+dotenv.config({ path: path.join(REPO_ROOT, '.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 export interface AppConfig {
@@ -22,8 +38,8 @@ export interface AppConfig {
 export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const dataDir = overrides.dataDir
     ?? (process.env.DATA_DIR
-      ? path.resolve(process.cwd(), process.env.DATA_DIR)
-      : path.resolve(process.cwd(), '../../data'));
+      ? path.resolve(REPO_ROOT, process.env.DATA_DIR)
+      : path.join(REPO_ROOT, 'data'));
 
   return {
     port: overrides.port ?? Number(process.env.PORT || 4000),
