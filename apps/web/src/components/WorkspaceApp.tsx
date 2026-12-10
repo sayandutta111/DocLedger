@@ -39,6 +39,8 @@ import {
   VersionHistoryModal,
 } from './DocumentModals';
 
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
 export function WorkspaceApp() {
   const router = useRouter();
   const { user, logout, setUser } = useAuth();
@@ -100,12 +102,27 @@ export function WorkspaceApp() {
 
   const handleUploadFiles = async (files: FileList | null, targetDocId?: string) => {
     if (!files || files.length === 0) return;
+
+    const fileList = Array.from(files);
+    const oversized = fileList.find((f) => f.size > MAX_UPLOAD_BYTES);
+    if (oversized) {
+      const sizeMb = (oversized.size / (1024 * 1024)).toFixed(1);
+      setBanner({
+        kind: 'error',
+        text: `"${oversized.name}" is ${sizeMb} MB, which exceeds the 50 MB maximum file size.`,
+      });
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      if (versionInputRef.current) versionInputRef.current.value = '';
+      versionTargetDocIdRef.current = null;
+      return;
+    }
+
     setUploading(true);
     setBanner(null);
 
     try {
       let lastMessage = '';
-      for (const file of Array.from(files)) {
+      for (const file of fileList) {
         const res = await api.uploadDocument(file, targetDocId);
         if (res.isDuplicateContent) {
           lastMessage = `"${res.document.title}" matches active v${res.document.activeVersion.versionNumber} (unchanged).`;
@@ -435,7 +452,7 @@ export function WorkspaceApp() {
                 </div>
               ) : (
                 <span className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  PDF, DOCX, CSV, MD, TXT · Re-upload same name for v2
+                  PDF, DOCX, CSV, MD, TXT · Max 50 MB · Re-upload same name for v2
                 </span>
               )}
             </button>
