@@ -154,12 +154,15 @@ function isTransientAiError(err: unknown): { transient: boolean; status: number;
   }
 
   const transient =
+    status === 404 ||
     status === 429 ||
     status === 500 ||
     status === 502 ||
     status === 503 ||
     status === 504 ||
-    /UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|try again later|rate limit/i.test(msg);
+    /UNAVAILABLE|RESOURCE_EXHAUSTED|NOT_FOUND|high demand|overloaded|try again later|rate limit|timeout|aborted/i.test(
+      msg,
+    );
 
   return { transient, status: status || 503, message: cleanMessage };
 }
@@ -190,22 +193,25 @@ export class GeminiAiProvider implements AiProvider {
     const models = this.getFallbackChatModels();
     let lastErr: unknown;
 
-    for (let mIdx = 0; mIdx < models.length; mIdx++) {
-      const model = models[mIdx];
-      const maxAttempts = mIdx === 0 ? 2 : 1;
-
-      for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        try {
-          return await this.client.models.generateContent(buildParams(model));
-        } catch (err) {
-          lastErr = err;
-          const info = isTransientAiError(err);
-          if (!info.transient) {
-            throw new AiServiceUnavailableError(info.message, info.status >= 400 ? info.status : 502);
-          }
-          if (attempt + 1 < maxAttempts) {
-            await sleep(750);
-          }
+    for (const model of models) {
+      try {
+        const params = buildParams(model);
+        return await this.client.models.generateContent({
+          ...params,
+          config: {
+            ...params.config,
+            httpOptions: {
+              ...params.config?.httpOptions,
+              timeout: 20_000,
+            },
+          },
+        });
+      } catch (err) {
+        lastErr = err;
+        const info = isTransientAiError(err);
+        console.warn(`[Gemini] Model "${model}" failed (${info.status}): ${info.message}`);
+        if (!info.transient) {
+          throw new AiServiceUnavailableError(info.message, info.status >= 400 ? info.status : 502);
         }
       }
     }
