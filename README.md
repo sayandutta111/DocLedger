@@ -22,7 +22,7 @@ Designed around the six real-world trust problems surfaced by early users:
 ```bash
 cp .env.example .env
 ```
-Open `.env` and set your `GEMINI_API_KEY` (and change `JWT_SECRET` for any non-local deployment).
+Open `.env` (or `.env.local`, which overrides `.env` and is also gitignored) and set your `GEMINI_API_KEY` (and change `JWT_SECRET` for any non-local deployment).
 
 ### 2. Install and run everything with one command
 ```bash

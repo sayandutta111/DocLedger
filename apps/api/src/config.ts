@@ -17,9 +17,16 @@ function findRepoRoot(): string {
 
 const REPO_ROOT = findRepoRoot();
 
-// Load root .env if present, then local .env
-dotenv.config({ path: path.join(REPO_ROOT, '.env') });
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+// Load env files in priority order (dotenv never overwrites already-set keys):
+// shell env > cwd/.env.local > root/.env.local > cwd/.env > root/.env
+for (const envPath of [
+  path.resolve(process.cwd(), '.env.local'),
+  path.join(REPO_ROOT, '.env.local'),
+  path.resolve(process.cwd(), '.env'),
+  path.join(REPO_ROOT, '.env'),
+]) {
+  dotenv.config({ path: envPath });
+}
 
 export interface AppConfig {
   port: number;
