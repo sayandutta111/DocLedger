@@ -16,7 +16,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   if (err instanceof MulterError) {
     const msg =
       err.code === 'LIMIT_FILE_SIZE'
-        ? 'File exceeds maximum upload size (25 MB).'
+        ? 'File exceeds maximum upload size (50 MB).'
         : `Upload error: ${err.message}`;
     res.status(400).json({ error: msg });
     return;

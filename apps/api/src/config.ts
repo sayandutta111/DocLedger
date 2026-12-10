@@ -58,7 +58,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     dbPath: overrides.dbPath ?? path.join(dataDir, 'app.db'),
     uploadsDir: overrides.uploadsDir ?? path.join(dataDir, 'uploads'),
     corsOrigin: overrides.corsOrigin ?? (process.env.CORS_ORIGIN || 'http://localhost:3000'),
-    maxUploadBytes: overrides.maxUploadBytes ?? Number(process.env.MAX_UPLOAD_BYTES || 25 * 1024 * 1024),
+    maxUploadBytes: overrides.maxUploadBytes ?? Number(process.env.MAX_UPLOAD_BYTES || 50 * 1024 * 1024),
     cookieSecure: overrides.cookieSecure ?? (process.env.NODE_ENV === 'production' && process.env.COOKIE_SECURE === 'true'),
   };
 }
